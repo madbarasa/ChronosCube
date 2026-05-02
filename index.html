@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chronos Cube | 时间立方体 V2.3.2 (Global-Flow)</title>
+    <title>Chronos Cube | 时间立方体 V2.4.1 (Custom-Range)</title>
     
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
@@ -142,7 +142,7 @@
     // 0. CONFIG 数据中心
     // ----------------------------------------
     const CONFIG = {
-        VERSION: '2.3.2',
+        VERSION: '2.4.1',
         UI_TEXT: {
             TITLE: 'Chronos Cube (Global-Flow)',
             SUBTITLE: '系统级监测已连接：正在同步全系统心流数据',
@@ -369,13 +369,14 @@
         while(historyGroup.children.length > 0) historyGroup.remove(historyGroup.children[0]);
         
         state.autoLogs.forEach(task => {
-            // 核心优化：非线性色彩映射 (Power Scale)
-            // 使用幂函数拉开 3分(红/橙) 到 8分(绿) 之间的视觉差距
-            const normalized = Math.min(1, task.energy / 12);
-            const hue = Math.pow(normalized, 1.5) * 0.38; // 0.38 对应亮绿色
+            // 严格遵循定制要求：将 0-3 这个区间完整映射到 红 -> 绿
+            const ratio = Math.min(1, task.energy / 3);
+            
+            // 色相环：0(红) -> 0.35(绿)
+            const hue = ratio * 0.35;
             
             const mat = new THREE.MeshPhongMaterial({
-                color: new THREE.Color().setHSL(hue, 0.9, 0.5), // 增加饱和度
+                color: new THREE.Color().setHSL(hue, 0.9, 0.5),
                 transparent: true,
                 opacity: 0.8,
                 shininess: 80
@@ -411,12 +412,12 @@
             state.tickCount = 0;
         }
 
-        // 累加活跃度（大幅提升上限至 30，让高强度爆发更有区分度）
-        const instantEnergy = Math.max(0.1, Math.min(30, state.activityPoints));
+        // 累加活跃度（不再进行过度截断）
+        const instantEnergy = state.activityPoints;
         state.accumulatedEnergy += instantEnergy;
         state.tickCount++;
         state.lastTickActivity = instantEnergy;
-        state.activityPoints *= 0.3; // 快速衰减，确保每一秒都在监测
+        state.activityPoints = 0; // 立即清空，确保不重复累加
 
         // 计算当前周期进度
         const elapsed = currentHour - state.currentIntervalStart;
