@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chronos Cube | 时间立方体 V2.1.0</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0a0a12;
+            --text-primary: #e0e0e0;
+            --accent-color: #00f7ff;
+            --secondary-color: #7b2cbf;
+            --card-bg: #151520;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        header {
+            background: linear-gradient(90deg, #0a0a12 0%, #1a1a2e 100%);
+            padding: 2rem;
+            text-align: center;
+            border-bottom: 2px solid var(--accent-color);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 2rem;
+            color: var(--accent-color);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .subtitle { font-size: 1rem; opacity: 0.8; margin-top: 0.5rem; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+
+        section {
+            margin-bottom: 3rem;
+            background-color: var(--card-bg);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        h2 {
+            color: var(--accent-color);
+            border-left: 4px solid var(--secondary-color);
+            padding-left: 1rem;
+            margin-top: 0;
+        }
+
+        .chart-container { position: relative; height: 300px; width: 100%; }
+
+        #three-wrapper {
+            position: relative;
+            width: 100%;
+            height: 600px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #333;
+            background: #000;
+        }
+        
+        #loading-text {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--accent-color);
+            font-size: 1.5rem;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .legend {
+            display: flex; gap: 1rem; justify-content: center; margin-bottom: 1rem;
+            font-size: 0.9rem; flex-wrap: wrap;
+        }
+        .legend-item { display: flex; align-items: center; }
+        .color-box { width: 15px; height: 15px; margin-right: 5px; border-radius: 3px;}
+        
+        /* 简单响应式 */
+        @media (max-width: 768px) {
+            .container { padding: 1rem; }
+            h1 { font-size: 1.5rem; }
+            #three-wrapper { height: 400px; }
+        }
+    </style>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+
+<header>
+    <h1 id="ui-title">Chronos Cube</h1>
+    <div id="ui-subtitle" class="subtitle">时间立方体：不要管理时间，要管理时空的“体积”</div>
+</header>
+
+<div class="container">
+    <section>
+        <h2 id="ui-chart-title">每日能量波动模型 (2D)</h2>
+        <p id="ui-chart-desc">识别你的高效时段：曲线越高，代表精力越旺盛。</p>
+        <div class="chart-container">
+            <canvas id="energyChart"></canvas>
+        </div>
+    </section>
+
+    <section>
+        <h2 id="ui-three-title">三维时间块分配 (交互式)</h2>
+        <div class="legend">
+            <div class="legend-item"><div class="color-box" style="background: #ff3333;"></div><span id="ui-legend-low">低产出 (垃圾时间)</span></div>
+            <div class="legend-item"><div class="color-box" style="background: #ffff00;"></div><span id="ui-legend-mid">中等产出</span></div>
+            <div class="legend-item"><div class="color-box" style="background: #00ff00;"></div><span id="ui-legend-high">高产出 (黄金时间)</span></div>
+        </div>
+        
+        <div id="three-wrapper">
+            <div id="loading-text">正在初始化 3D 引擎...</div>
+            </div>
+        <p id="ui-footer" style="font-size: 0.8rem; text-align: center; color: #666;">
+            * 鼠标左键旋转 | 滚轮缩放 | 右键平移
+        </p>
+    </section>
+</div>
+
+<script>
+    // ----------------------------------------
+    // 0. CONFIG 数据中心
+    // ----------------------------------------
+    const CONFIG = {
+        VERSION: '2.1.0',
+        UI_TEXT: {
+            TITLE: 'Chronos Cube',
+            SUBTITLE: '时间立方体：不要管理时间，要管理时空的“体积”',
+            CHART_TITLE: '每日能量波动模型 (2D)',
+            CHART_DESC: '识别你的高效时段：曲线越高，代表精力越旺盛。',
+            THREE_TITLE: '三维时间块分配 (交互式)',
+            LOADING: '正在初始化 3D 引擎...',
+            LEGEND_LOW: '低产出 (垃圾时间)',
+            LEGEND_MID: '中等产出',
+            LEGEND_HIGH: '高产出 (黄金时间)',
+            FOOTER: '* 鼠标左键旋转 | 滚轮缩放 | 右键平移',
+            AXIS_TIME: '时间 (Time) ->',
+            AXIS_ENERGY: '能量 (Energy) ^',
+            AXIS_VALUE: '价值 (Value) /'
+        },
+        CHART: {
+            ENERGY_FORMULA: (i) => {
+                let val = 6 + Math.sin((i - 8) / 14 * Math.PI * 1.5) * 3 - (i - 6) * 0.1;
+                if (i > 13 && i < 15) val -= 2; // 午后低谷
+                return Math.max(1, Math.min(10, val));
+            },
+            TIME_RANGE: { START: 6, END: 23, STEP: 0.5 },
+            COLOR: '#00f7ff',
+            BG_COLOR: 'rgba(0, 247, 255, 0.1)'
+        },
+        THREE: {
+            FOG_COLOR: 0x0a0a12,
+            FOG_NEAR: 20,
+            FOG_FAR: 80,
+            CAMERA_POS: { x: 25, y: 20, z: 35 },
+            GRID_SIZE: 60,
+            GRID_DIVISIONS: 60,
+            AXES_LENGTH: 10,
+            TASKS: [
+                { start: 6, duration: 1, energy: 6, value: 3 },    // 晨间
+                { start: 8, duration: 3, energy: 9, value: 10 },   // 黄金工作
+                { start: 12, duration: 1.5, energy: 3, value: 2 }, // 午休
+                { start: 14, duration: 2, energy: 5, value: 4 },   // 下午杂事
+                { start: 16.5, duration: 2, energy: 8, value: 8 }, // 下午重点
+                { start: 20, duration: 2, energy: 5, value: 5 }    // 晚上学习
+            ],
+            MAX_VOLUME: 300 // 理论最大体积 (3h * 10 energy * 10 value)
+        }
+    };
+
+    // 初始化 UI 文本
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('ui-title').textContent = CONFIG.UI_TEXT.TITLE;
+        document.getElementById('ui-subtitle').textContent = CONFIG.UI_TEXT.SUBTITLE;
+        document.getElementById('ui-chart-title').textContent = CONFIG.UI_TEXT.CHART_TITLE;
+        document.getElementById('ui-chart-desc').textContent = CONFIG.UI_TEXT.CHART_DESC;
+        document.getElementById('ui-three-title').textContent = CONFIG.UI_TEXT.THREE_TITLE;
+        document.getElementById('ui-loading-text').textContent = CONFIG.UI_TEXT.LOADING;
+        document.getElementById('ui-legend-low').textContent = CONFIG.UI_TEXT.LEGEND_LOW;
+        document.getElementById('ui-legend-mid').textContent = CONFIG.UI_TEXT.LEGEND_MID;
+        document.getElementById('ui-legend-high').textContent = CONFIG.UI_TEXT.LEGEND_HIGH;
+        document.getElementById('ui-footer').textContent = CONFIG.UI_TEXT.FOOTER;
+    });
+
+    // ----------------------------------------
+    // 1. Chart.js 逻辑
+    // ----------------------------------------
+    window.addEventListener('load', function() {
+        const ctx = document.getElementById('energyChart').getContext('2d');
+        const labels = [];
+        const dataPoints = [];
+        
+        const { START, END, STEP } = CONFIG.CHART.TIME_RANGE;
+        for (let i = START; i <= END; i += STEP) {
+            labels.push(Math.floor(i) + ':' + (i % 1 === 0 ? '00' : '30'));
+            dataPoints.push(CONFIG.CHART.ENERGY_FORMULA(i));
+        }
+
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '能量水平 (Energy)',
+                    data: dataPoints,
+                    borderColor: CONFIG.CHART.COLOR,
+                    backgroundColor: CONFIG.CHART.BG_COLOR,
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { grid: { color: '#333' }, min: 0, max: 12 },
+                    x: { grid: { color: '#222' } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    });
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // 获取配置
+    const { THREE: T_CONF, UI_TEXT } = CONFIG;
+
+    // 隐藏加载提示
+    const loadingText = document.getElementById('loading-text');
+    const container = document.getElementById('three-wrapper');
+    
+    // 1. 初始化场景
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(T_CONF.FOG_COLOR);
+    scene.fog = new THREE.Fog(T_CONF.FOG_COLOR, T_CONF.FOG_NEAR, T_CONF.FOG_FAR);
+
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+    camera.position.set(T_CONF.CAMERA_POS.x, T_CONF.CAMERA_POS.y, T_CONF.CAMERA_POS.z);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+    
+    // 加载完成，隐藏文字
+    loadingText.style.display = 'none';
+
+    // 2. 灯光
+    const ambientLight = new THREE.AmbientLight(0x404040, 2);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+    dirLight.position.set(10, 20, 10);
+    scene.add(dirLight);
+
+    // 3. 辅助网格与坐标轴
+    const gridHelper = new THREE.GridHelper(T_CONF.GRID_SIZE, T_CONF.GRID_DIVISIONS, 0x333333, 0x111111);
+    scene.add(gridHelper);
+    
+    const axesHelper = new THREE.AxesHelper(T_CONF.AXES_LENGTH);
+    scene.add(axesHelper);
+
+    // 4. 生成时间块对象
+    const geometryBase = new THREE.BoxGeometry(1, 1, 1);
+
+    T_CONF.TASKS.forEach(task => {
+        const volume = task.duration * task.energy * task.value;
+        const hue = (volume / T_CONF.MAX_VOLUME) * 0.35; 
+        
+        const material = new THREE.MeshPhongMaterial({
+            color: new THREE.Color().setHSL(hue, 1, 0.5),
+            transparent: true,
+            opacity: 0.85,
+            shininess: 60
+        });
+
+        const cube = new THREE.Mesh(geometryBase, material);
+        cube.scale.set(task.duration, task.energy, task.value);
+
+        const timeOffset = 6;
+        const xPos = (task.start - timeOffset) + (task.duration / 2);
+        const yPos = task.energy / 2;
+        const zPos = task.value / 2;
+
+        cube.position.set(xPos, yPos, zPos);
+        
+        const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(task.duration, task.energy, task.value));
+        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.3, transparent: true }));
+        line.position.copy(cube.position);
+        
+        scene.add(cube);
+        scene.add(line);
+    });
+
+    // 5. 文字标签
+    function createLabel(text, x, y, z, colorStr) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = 256;
+        canvas.height = 64;
+        ctx.font = 'Bold 32px Arial';
+        ctx.fillStyle = colorStr;
+        ctx.fillText(text, 0, 40);
+        
+        const texture = new THREE.CanvasTexture(canvas);
+        const spriteMat = new THREE.SpriteMaterial({ map: texture });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.position.set(x, y, z);
+        sprite.scale.set(6, 1.5, 1);
+        scene.add(sprite);
+    }
+
+    createLabel(UI_TEXT.AXIS_TIME, 20, 2, 0, "#ff5555");
+    createLabel(UI_TEXT.AXIS_ENERGY, 0, 12, 0, "#55ff55");
+    createLabel(UI_TEXT.AXIS_VALUE, 0, 2, 12, "#5555ff");
+
+    // 6. 控制器
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.0;
+    controls.addEventListener('start', () => { controls.autoRotate = false; });
+
+    // 7. 动画循环
+    function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+</script>
+
+</body>
+</html>
