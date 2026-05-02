@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chronos Cube | 时间立方体 V2.3.0 (Global-Flow)</title>
+    <title>Chronos Cube | 时间立方体 V2.3.2 (Global-Flow)</title>
     
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
@@ -142,7 +142,7 @@
     // 0. CONFIG 数据中心
     // ----------------------------------------
     const CONFIG = {
-        VERSION: '2.2.0',
+        VERSION: '2.3.2',
         UI_TEXT: {
             TITLE: 'Chronos Cube (Global-Flow)',
             SUBTITLE: '系统级监测已连接：正在同步全系统心流数据',
@@ -369,11 +369,13 @@
         while(historyGroup.children.length > 0) historyGroup.remove(historyGroup.children[0]);
         
         state.autoLogs.forEach(task => {
-            const volume = task.duration * task.energy * task.value;
-            const hue = (volume / T_CONF.MAX_VOLUME) * 0.35; 
+            // 核心优化：非线性色彩映射 (Power Scale)
+            // 使用幂函数拉开 3分(红/橙) 到 8分(绿) 之间的视觉差距
+            const normalized = Math.min(1, task.energy / 12);
+            const hue = Math.pow(normalized, 1.5) * 0.38; // 0.38 对应亮绿色
             
             const mat = new THREE.MeshPhongMaterial({
-                color: new THREE.Color().setHSL(hue, 1, 0.5),
+                color: new THREE.Color().setHSL(hue, 0.9, 0.5), // 增加饱和度
                 transparent: true,
                 opacity: 0.8,
                 shininess: 80
@@ -409,8 +411,8 @@
             state.tickCount = 0;
         }
 
-        // 累加活跃度（归一化到 1-10）
-        const instantEnergy = Math.max(1, Math.min(10, state.activityPoints));
+        // 累加活跃度（大幅提升上限至 30，让高强度爆发更有区分度）
+        const instantEnergy = Math.max(0.1, Math.min(30, state.activityPoints));
         state.accumulatedEnergy += instantEnergy;
         state.tickCount++;
         state.lastTickActivity = instantEnergy;

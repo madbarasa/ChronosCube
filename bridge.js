@@ -34,6 +34,11 @@ uIOhook.start();
 
 // 定时推送数据
 const TICK_INTERVAL = 2000; // 每 2 秒推送一次
+const LOG_INTERVAL = 15 * 60 * 1000; // 15 分钟打印一次日志
+
+let totalActivityForLog = 0;
+let logStartTime = Date.now();
+
 setInterval(() => {
     const payload = JSON.stringify({ 
         activity: activityCount,
@@ -46,11 +51,18 @@ setInterval(() => {
         }
     });
 
-    if (activityCount > 0) {
-        console.log(`[Bridge] 当前系统活跃度: ${activityCount.toFixed(1)}`);
-    }
-    
+    totalActivityForLog += activityCount;
     activityCount = 0; // 重置计数
+
+    // 每 15 分钟打印一次总活跃度
+    if (Date.now() - logStartTime >= LOG_INTERVAL) {
+        console.log(`------------------------------------------`);
+        console.log(`[Bridge] 周期汇总 (15min): ${totalActivityForLog.toFixed(1)}`);
+        console.log(`[Bridge] 记录时间: ${new Date().toLocaleTimeString()}`);
+        console.log(`------------------------------------------`);
+        totalActivityForLog = 0;
+        logStartTime = Date.now();
+    }
 }, TICK_INTERVAL);
 
 console.log('==========================================');
