@@ -1,0 +1,23 @@
+{
+  "name": "time-cube",
+  "version": "2.3.0",
+  "description": "System-wide activity and focus visualization tool",
+  "main": "bridge.js",
+  "scripts": {
+    "start": "node bridge.js"
+  },
+  "keywords": [
+    "productivity",
+    "visualization",
+    "threejs",
+    "activity-tracker"
+  ],
+  "author": "",
+  "license": "MIT",
+  "packageManager": "pnpm@10.33.2",
+  "dependencies": {
+    "express": "^5.2.1",
+    "uiohook-napi": "^1.5.5",
+    "ws": "^8.20.0"
+  }
+}

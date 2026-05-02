@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chronos Cube | 时间立方体 V2.1.0</title>
+    <title>Chronos Cube | 时间立方体 V2.3.0 (Global-Flow)</title>
     
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
@@ -142,56 +142,91 @@
     // 0. CONFIG 数据中心
     // ----------------------------------------
     const CONFIG = {
-        VERSION: '2.1.0',
+        VERSION: '2.2.0',
         UI_TEXT: {
-            TITLE: 'Chronos Cube',
-            SUBTITLE: '时间立方体：不要管理时间，要管理时空的“体积”',
-            CHART_TITLE: '每日能量波动模型 (2D)',
-            CHART_DESC: '识别你的高效时段：曲线越高，代表精力越旺盛。',
-            THREE_TITLE: '三维时间块分配 (交互式)',
-            LOADING: '正在初始化 3D 引擎...',
-            LEGEND_LOW: '低产出 (垃圾时间)',
-            LEGEND_MID: '中等产出',
-            LEGEND_HIGH: '高产出 (黄金时间)',
-            FOOTER: '* 鼠标左键旋转 | 滚轮缩放 | 右键平移',
-            AXIS_TIME: '时间 (Time) ->',
-            AXIS_ENERGY: '能量 (Energy) ^',
-            AXIS_VALUE: '价值 (Value) /'
+            TITLE: 'Chronos Cube (Global-Flow)',
+            SUBTITLE: '系统级监测已连接：正在同步全系统心流数据',
+            CHART_TITLE: '今日全系统活跃足迹',
+            CHART_DESC: '融合网页内及全系统（编辑器/工作软件）的活跃数据。',
+            THREE_TITLE: '三维时空全景 (OS-Level)',
+            LOADING: '正在连接系统传感器...',
+            LEGEND_LOW: '挂机/待机',
+            LEGEND_MID: '正常办公',
+            LEGEND_HIGH: '深度心流',
+            FOOTER: '* 监测范围：全系统 (Global) | 自动同步中...',
+            AXIS_TIME: '时间流 (Timeline) ->',
+            AXIS_ENERGY: '能量 (Activity) ^',
+            AXIS_VALUE: '专注 (Focus) /'
+        },
+        BRIDGE: {
+            WS_URL: 'ws://localhost:8080',
+            RECONNECT_MS: 5000
+        },
+        TRACKING: {
+            ENABLED: true,
+            INTERVAL_MINS: 15,          // 结算周期：15分钟
+            UPDATE_TICK_MS: 2000,       // 视觉更新频率：2秒
+            SENSITIVITY: 1.5,           // 活跃度灵敏度
+            STORAGE_KEY: 'CHRONOS_AUTO_LOGS'
         },
         CHART: {
             ENERGY_FORMULA: (i) => {
+                // 模拟基准能量，实际将被实时数据覆盖
                 let val = 6 + Math.sin((i - 8) / 14 * Math.PI * 1.5) * 3 - (i - 6) * 0.1;
-                if (i > 13 && i < 15) val -= 2; // 午后低谷
                 return Math.max(1, Math.min(10, val));
             },
-            TIME_RANGE: { START: 6, END: 23, STEP: 0.5 },
+            TIME_RANGE: { START: 6, END: 24, STEP: 0.25 },
             COLOR: '#00f7ff',
             BG_COLOR: 'rgba(0, 247, 255, 0.1)'
         },
         THREE: {
             FOG_COLOR: 0x0a0a12,
             FOG_NEAR: 20,
-            FOG_FAR: 80,
-            CAMERA_POS: { x: 25, y: 20, z: 35 },
-            GRID_SIZE: 60,
-            GRID_DIVISIONS: 60,
-            AXES_LENGTH: 10,
-            TASKS: [
-                { start: 6, duration: 1, energy: 6, value: 3 },    // 晨间
-                { start: 8, duration: 3, energy: 9, value: 10 },   // 黄金工作
-                { start: 12, duration: 1.5, energy: 3, value: 2 }, // 午休
-                { start: 14, duration: 2, energy: 5, value: 4 },   // 下午杂事
-                { start: 16.5, duration: 2, energy: 8, value: 8 }, // 下午重点
-                { start: 20, duration: 2, energy: 5, value: 5 }    // 晚上学习
-            ],
-            MAX_VOLUME: 300 // 理论最大体积 (3h * 10 energy * 10 value)
+            FOG_FAR: 100,
+            CAMERA_POS: { x: 30, y: 25, z: 40 },
+            GRID_SIZE: 100,
+            GRID_DIVISIONS: 100,
+            AXES_LENGTH: 20,
+            MAX_VOLUME: 250 // 理论最大 (0.25h * 10 * 10) * 修正
         }
     };
+
+    // ----------------------------------------
+    // 0.5 运行状态 (GLOBAL STATE)
+    // ----------------------------------------
+    const state = {
+        activityPoints: 0,
+        currentIntervalStart: null,
+        autoLogs: JSON.parse(localStorage.getItem(CONFIG.TRACKING.STORAGE_KEY)) || [],
+        isTabFocused: true,
+        bridgeActive: false
+    };
+
+    function connectBridge() {
+        const ws = new WebSocket(CONFIG.BRIDGE.WS_URL);
+        ws.onopen = () => { 
+            state.bridgeActive = true; 
+            document.getElementById('ui-subtitle').textContent = CONFIG.UI_TEXT.SUBTITLE;
+            document.getElementById('ui-subtitle').style.color = '#00f7ff';
+        };
+        ws.onmessage = (e) => {
+            const data = JSON.parse(e.data);
+            if (data.activity) {
+                // 将全系统活跃度注入状态
+                state.activityPoints += data.activity * 1.2; 
+            }
+        };
+        ws.onclose = () => {
+            state.bridgeActive = false;
+            document.getElementById('ui-subtitle').textContent = '⚠️ 桥接器未连接 (仅监听网页内活动)';
+            document.getElementById('ui-subtitle').style.color = '#ff5555';
+            setTimeout(connectBridge, CONFIG.BRIDGE.RECONNECT_MS);
+        };
+    }
 
     // 初始化 UI 文本
     document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('ui-title').textContent = CONFIG.UI_TEXT.TITLE;
-        document.getElementById('ui-subtitle').textContent = CONFIG.UI_TEXT.SUBTITLE;
         document.getElementById('ui-chart-title').textContent = CONFIG.UI_TEXT.CHART_TITLE;
         document.getElementById('ui-chart-desc').textContent = CONFIG.UI_TEXT.CHART_DESC;
         document.getElementById('ui-three-title').textContent = CONFIG.UI_TEXT.THREE_TITLE;
@@ -200,12 +235,22 @@
         document.getElementById('ui-legend-mid').textContent = CONFIG.UI_TEXT.LEGEND_MID;
         document.getElementById('ui-legend-high').textContent = CONFIG.UI_TEXT.LEGEND_HIGH;
         document.getElementById('ui-footer').textContent = CONFIG.UI_TEXT.FOOTER;
+
+        connectBridge();
+
+        // 原有的网页内活跃度监听作为兜底
+        const logActivity = () => { if(state.isTabFocused) state.activityPoints += CONFIG.TRACKING.SENSITIVITY; };
+        window.addEventListener('mousemove', logActivity);
+        window.addEventListener('keydown', logActivity);
+        window.onfocus = () => { state.isTabFocused = true; };
+        window.onblur = () => { state.isTabFocused = false; };
     });
 
     // ----------------------------------------
     // 1. Chart.js 逻辑
     // ----------------------------------------
-    window.addEventListener('load', function() {
+    let energyChart;
+    function initChart() {
         const ctx = document.getElementById('energyChart').getContext('2d');
         const labels = [];
         const dataPoints = [];
@@ -213,22 +258,23 @@
         const { START, END, STEP } = CONFIG.CHART.TIME_RANGE;
         for (let i = START; i <= END; i += STEP) {
             labels.push(Math.floor(i) + ':' + (i % 1 === 0 ? '00' : '30'));
-            dataPoints.push(CONFIG.CHART.ENERGY_FORMULA(i));
+            // 初始显示基准公式或 0
+            dataPoints.push(0);
         }
 
-        new Chart(ctx, {
+        energyChart = new Chart(ctx, {
             type: 'line',
             data: {
                 labels: labels,
                 datasets: [{
-                    label: '能量水平 (Energy)',
+                    label: '实时能量 (Energy)',
                     data: dataPoints,
                     borderColor: CONFIG.CHART.COLOR,
                     backgroundColor: CONFIG.CHART.BG_COLOR,
                     borderWidth: 2,
                     fill: true,
                     tension: 0.4,
-                    pointRadius: 0
+                    pointRadius: 2
                 }]
             },
             options: {
@@ -241,7 +287,25 @@
                 plugins: { legend: { display: false } }
             }
         });
-    });
+        updateChartData();
+    }
+
+    function updateChartData() {
+        if (!energyChart) return;
+        const { START, END, STEP } = CONFIG.CHART.TIME_RANGE;
+        const newData = [];
+        
+        for (let i = START; i <= END; i += STEP) {
+            // 在 logs 中寻找对应的 15 分钟槽位
+            const log = state.autoLogs.find(l => Math.abs(l.start - i) < 0.01);
+            newData.push(log ? log.energy : 0);
+        }
+        
+        energyChart.data.datasets[0].data = newData;
+        energyChart.update();
+    }
+
+    window.addEventListener('load', initChart);
 </script>
 
 <script type="module">
@@ -249,13 +313,11 @@
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
     // 获取配置
-    const { THREE: T_CONF, UI_TEXT } = CONFIG;
+    const { THREE: T_CONF, UI_TEXT, TRACKING } = CONFIG;
 
-    // 隐藏加载提示
     const loadingText = document.getElementById('loading-text');
     const container = document.getElementById('three-wrapper');
     
-    // 1. 初始化场景
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(T_CONF.FOG_COLOR);
     scene.fog = new THREE.Fog(T_CONF.FOG_COLOR, T_CONF.FOG_NEAR, T_CONF.FOG_FAR);
@@ -268,70 +330,137 @@
     renderer.shadowMap.enabled = true;
     container.appendChild(renderer.domElement);
     
-    // 加载完成，隐藏文字
     loadingText.style.display = 'none';
 
-    // 2. 灯光
     const ambientLight = new THREE.AmbientLight(0x404040, 2);
     scene.add(ambientLight);
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1);
-    dirLight.position.set(10, 20, 10);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight.position.set(20, 40, 20);
     scene.add(dirLight);
 
-    // 3. 辅助网格与坐标轴
     const gridHelper = new THREE.GridHelper(T_CONF.GRID_SIZE, T_CONF.GRID_DIVISIONS, 0x333333, 0x111111);
     scene.add(gridHelper);
     
     const axesHelper = new THREE.AxesHelper(T_CONF.AXES_LENGTH);
     scene.add(axesHelper);
 
-    // 4. 生成时间块对象
+    // 4. 物体管理
     const geometryBase = new THREE.BoxGeometry(1, 1, 1);
+    const historyGroup = new THREE.Group();
+    scene.add(historyGroup);
 
-    T_CONF.TASKS.forEach(task => {
-        const volume = task.duration * task.energy * task.value;
-        const hue = (volume / T_CONF.MAX_VOLUME) * 0.35; 
-        
-        const material = new THREE.MeshPhongMaterial({
-            color: new THREE.Color().setHSL(hue, 1, 0.5),
-            transparent: true,
-            opacity: 0.85,
-            shininess: 60
-        });
-
-        const cube = new THREE.Mesh(geometryBase, material);
-        cube.scale.set(task.duration, task.energy, task.value);
-
-        const timeOffset = 6;
-        const xPos = (task.start - timeOffset) + (task.duration / 2);
-        const yPos = task.energy / 2;
-        const zPos = task.value / 2;
-
-        cube.position.set(xPos, yPos, zPos);
-        
-        const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(task.duration, task.energy, task.value));
-        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.3, transparent: true }));
-        line.position.copy(cube.position);
-        
-        scene.add(cube);
-        scene.add(line);
+    // 实时块对象
+    const liveMaterial = new THREE.MeshPhongMaterial({
+        color: 0x00f7ff,
+        transparent: true,
+        opacity: 0.4,
+        emissive: 0x00f7ff,
+        emissiveIntensity: 0.5
     });
+    const liveCube = new THREE.Mesh(geometryBase, liveMaterial);
+    scene.add(liveCube);
+    
+    const liveEdges = new THREE.EdgesGeometry(geometryBase);
+    const liveLine = new THREE.LineSegments(liveEdges, new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.5, transparent: true }));
+    scene.add(liveLine);
 
-    // 5. 文字标签
+    // 绘制历史块
+    function renderHistory() {
+        while(historyGroup.children.length > 0) historyGroup.remove(historyGroup.children[0]);
+        
+        state.autoLogs.forEach(task => {
+            const volume = task.duration * task.energy * task.value;
+            const hue = (volume / T_CONF.MAX_VOLUME) * 0.35; 
+            
+            const mat = new THREE.MeshPhongMaterial({
+                color: new THREE.Color().setHSL(hue, 1, 0.5),
+                transparent: true,
+                opacity: 0.8,
+                shininess: 80
+            });
+
+            const cube = new THREE.Mesh(geometryBase, mat);
+            cube.scale.set(task.duration, task.energy, task.value);
+
+            const timeOffset = 6;
+            const xPos = (task.start - timeOffset) + (task.duration / 2);
+            const yPos = task.energy / 2;
+            const zPos = task.value / 2;
+            cube.position.set(xPos, yPos, zPos);
+            
+            const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(task.duration, task.energy, task.value));
+            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff, opacity: 0.2, transparent: true }));
+            line.position.copy(cube.position);
+            
+            historyGroup.add(cube);
+            historyGroup.add(line);
+        });
+    }
+
+    // 5. 自动监测循环逻辑
+    function updateTracking() {
+        const now = new Date();
+        const currentHour = now.getHours() + now.getMinutes() / 60;
+        
+        // 如果是新周期，初始化
+        if (!state.currentIntervalStart) {
+            state.currentIntervalStart = Math.floor(currentHour * 4) / 4; // 对齐到 15 分钟
+            state.accumulatedEnergy = 0;
+            state.tickCount = 0;
+        }
+
+        // 累加活跃度（归一化到 1-10）
+        const instantEnergy = Math.max(1, Math.min(10, state.activityPoints));
+        state.accumulatedEnergy += instantEnergy;
+        state.tickCount++;
+        state.lastTickActivity = instantEnergy;
+        state.activityPoints *= 0.3; // 快速衰减，确保每一秒都在监测
+
+        // 计算当前周期进度
+        const elapsed = currentHour - state.currentIntervalStart;
+        const duration = 0.25; // 15分钟 = 0.25h
+
+        // 更新 实时块 视觉
+        const avgEnergy = state.accumulatedEnergy / state.tickCount;
+        const value = state.isTabFocused ? 8 : 2; // 标签页在前台则价值高
+        
+        liveCube.scale.set(elapsed, avgEnergy, value);
+        const timeOffset = 6;
+        const xPos = (state.currentIntervalStart - timeOffset) + (elapsed / 2);
+        liveCube.position.set(xPos, avgEnergy / 2, value / 2);
+        liveLine.scale.copy(liveCube.scale);
+        liveLine.position.copy(liveCube.position);
+
+        // 如果周期结束，固化块
+        if (elapsed >= duration) {
+            const newLog = {
+                start: state.currentIntervalStart,
+                duration: duration,
+                energy: avgEnergy,
+                value: value,
+                timestamp: Date.now()
+            };
+            state.autoLogs.push(newLog);
+            localStorage.setItem(TRACKING.STORAGE_KEY, JSON.stringify(state.autoLogs));
+            
+            // 重置周期
+            state.currentIntervalStart = null;
+            renderHistory();
+            if (typeof updateChartData === 'function') updateChartData();
+        }
+    }
+
+    // 文字标签
     function createLabel(text, x, y, z, colorStr) {
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
-        canvas.width = 256;
-        canvas.height = 64;
-        ctx.font = 'Bold 32px Arial';
-        ctx.fillStyle = colorStr;
+        canvas.width = 256; canvas.height = 64;
+        ctx.font = 'Bold 32px Arial'; ctx.fillStyle = colorStr;
         ctx.fillText(text, 0, 40);
-        
         const texture = new THREE.CanvasTexture(canvas);
-        const spriteMat = new THREE.SpriteMaterial({ map: texture });
-        const sprite = new THREE.Sprite(spriteMat);
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture }));
         sprite.position.set(x, y, z);
-        sprite.scale.set(6, 1.5, 1);
+        sprite.scale.set(8, 2, 1);
         scene.add(sprite);
     }
 
@@ -339,16 +468,21 @@
     createLabel(UI_TEXT.AXIS_ENERGY, 0, 12, 0, "#55ff55");
     createLabel(UI_TEXT.AXIS_VALUE, 0, 2, 12, "#5555ff");
 
-    // 6. 控制器
+    // 6. 初始化与渲染
+    renderHistory();
+    setInterval(updateTracking, TRACKING.UPDATE_TICK_MS);
+
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.autoRotate = true;
-    controls.autoRotateSpeed = 1.0;
-    controls.addEventListener('start', () => { controls.autoRotate = false; });
+    controls.autoRotateSpeed = 0.5;
 
-    // 7. 动画循环
     function animate() {
         requestAnimationFrame(animate);
+        // 让实时块产生呼吸灯效果
+        if (liveMaterial) {
+            liveMaterial.emissiveIntensity = 0.3 + Math.sin(Date.now() * 0.003) * 0.2;
+        }
         controls.update();
         renderer.render(scene, camera);
     }
